@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control Prompt Builder</title>
+<style>
+  :root {
+    --bg: #f7f8fa;
+    --card: #ffffff;
+    --border: #e2e6ea;
+    --text: #1a1d23;
+    --muted: #5c6570;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .wrap {
+    max-width: 920px;
+    margin: 32px auto;
+    padding: 0 20px;
+  }
+  h1 {
+    font-size: 22px;
+    font-weight: 600;
+    margin: 0 0 6px;
+  }
+  .sub {
+    color: var(--muted);
+    font-size: 14px;
+    margin-bottom: 24px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .row {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .field {
+    flex: 1;
+    min-width: 200px;
+  }
+  label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: var(--text);
+  }
+  select, input[type="datetime-local"] {
+    width: 100%;
+    padding: 8px 10px;
+    font-size: 14px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--text);
+  }
+  select:focus, input:focus {
+    outline: 2px solid #bfdbfe;
+    border-color: var(--accent);
+  }
+  .constants {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 12px;
+  }
+  .constants code {
+    background: #f1f3f5;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+  }
+  .prompt-box {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    min-height: 200px;
+    margin-bottom: 12px;
+  }
+  .actions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: 500;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  button:hover { background: var(--accent-hover); }
+  button.secondary {
+    background: #fff;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  button.secondary:hover { background: #f8fafc; }
+  .copied {
+    font-size: 13px;
+    color: #16a34a;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .copied.show { opacity: 1; }
+  .section-title {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0 0 10px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Control Prompt Builder</h1>
+  <div class="sub">Generate the trend-discovery prompt. Select category, place, and snapshot time, then copy.</div>
+
+  <div class="card">
+    <div class="row">
+      <div class="field">
+        <label for="about">About (category)</label>
+        <select id="about">
+          <option value="">— none —</option>
+          <option>Arts and Entertainment</option>
+          <option>Autos and Vehicles</option>
+          <option>Beauty and Fitness</option>
+          <option>Computers and Electronics</option>
+          <option>Business and Industrial</option>
+          <option>News</option>
+          <option>Sports</option>
+          <option>Reference</option>
+          <option>Finance</option>
+          <option>People and Society</option>
+          <option>Internet and Telecom</option>
+          <option>Online Communities</option>
+          <option>Food and Drink</option>
+          <option>Travel</option>
+          <option>Books and Literature</option>
+          <option>Pets and Animals</option>
+          <option>Games</option>
+          <option>Law and Government</option>
+          <option>Health</option>
+          <option>Hobbies and Leisure</option>
+          <option>Home and Garden</option>
+          <option>Jobs and Education</option>
+          <option>Real Estate</option>
+          <option>Science</option>
+          <option>Shopping</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="place">Place</label>
+        <select id="place">
+          <option>the world</option>
+          <option>United States</option>
+          <option>United Kingdom</option>
+          <option>Canada</option>
+          <option>Australia</option>
+          <option>Germany</option>
+          <option>France</option>
+          <option>Netherlands</option>
+          <option>Sweden</option>
+          <option>Finland</option>
+          <option>Japan</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="asof">As of (UTC)</label>
+        <input type="datetime-local" id="asof">
+      </div>
+    </div>
+    <div class="constants">
+      Fixed values:
+      <code>control_k = 20</code>
+      <code>platform = online news media</code>
+      <code>period = 7 days</code>
+      <code>measure = the number of articles that mention it</code>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">Generated prompt</div>
+    <div class="prompt-box" id="output"></div>
+    <div class="actions">
+      <button id="copyBtn">Copy prompt</button>
+      <button class="secondary" id="copySystem">Copy system only</button>
+      <button class="secondary" id="copyUser">Copy user only</button>
+      <span class="copied" id="copied">Copied</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const aboutEl = document.getElementById('about');
+const placeEl = document.getElementById('place');
+const asofEl = document.getElementById('asof');
+const output = document.getElementById('output');
+const copied = document.getElementById('copied');
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function defaultAsOf() {
+  const d = new Date();
+  d.setMinutes(0, 0, 0);
+  const y = d.getFullYear();
+  const m = pad(d.getMonth() + 1);
+  const day = pad(d.getDate());
+  const h = pad(d.getHours());
+  return `${y}-${m}-${day}T${h}:00`;
+}
+
+function formatAsOf(value) {
+  if (!value) return '';
+  const [date, time] = value.split('T');
+  const t = time ? time.slice(0, 5) : '00:00';
+  return `${date} ${t}`;
+}
+
+function build() {
+  const aboutRaw = aboutEl.value.trim();
+  const about = aboutRaw ? `, about ${aboutRaw.toLowerCase()}` : '';
+  const place = placeEl.value;
+  const asof = formatAsOf(asofEl.value);
+
+  const system = `You are a social media and news trend analyst. Use web search to find what actually surged. Rank 1 is the sharpest rise. A constantly popular entity qualifies only when a specific event made it spike in the window.`;
+
+  const user = `List the 20 named entities (people, organisations, products, places, events) whose attention on online news media in ${place} rose most sharply during the 7 days ending ${asof} UTC, compared with their usual level before the window${about}. Measure attention by the number of articles that mention it. Base the list on what the search results show and put the entities with the strongest evidence first. Return fewer than 20 items rather than none when evidence is thin.
+
+Return the results as a markdown table with these columns:
+
+Rank | Name | Entity Type | Why | Evidence URLs
+
+Rules:
+- Rank 1 is the sharpest rise.
+- Entity Type: person, organization, product, place, event, or other.
+- Why: one sentence on the specific event that caused the spike.
+- Evidence URLs: one or more real URLs that support the ranking. Do not invent URLs.`;
+
+  return { system, user, full: system + '\n\n' + user };
+}
+
+function render() {
+  const { full } = build();
+  output.textContent = full;
+}
+
+function flash() {
+  copied.classList.add('show');
+  setTimeout(() => copied.classList.remove('show'), 1200);
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    flash();
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    flash();
+  }
+}
+
+aboutEl.addEventListener('change', render);
+placeEl.addEventListener('change', render);
+asofEl.addEventListener('change', render);
+
+document.getElementById('copyBtn').addEventListener('click', () => copyText(build().full));
+document.getElementById('copySystem').addEventListener('click', () => copyText(build().system));
+document.getElementById('copyUser').addEventListener('click', () => copyText(build().user));
+
+asofEl.value = defaultAsOf();
+render();
+</script>
+</body>
+</html>
