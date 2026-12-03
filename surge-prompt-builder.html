@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Surge Prompt Builder</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; max-width: 1100px; margin: 0 auto; padding: 20px; background: #f7f7f8; color: #222; }
+  h1 { margin-bottom: 8px; }
+  .subtitle { color: #555; margin-bottom: 24px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 20px; }
+  .tab { padding: 10px 20px; border: 1px solid #ccc; background: #fff; cursor: pointer; border-radius: 6px; }
+  .tab.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 20px; background: #fff; padding: 16px; border-radius: 8px; border: 1px solid #e5e7eb; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 0.9em; }
+  select, input { width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 1em; }
+  .window-display { background: #eff6ff; padding: 12px; border-radius: 6px; margin-bottom: 16px; font-family: ui-monospace, monospace; }
+  textarea { width: 100%; height: 520px; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 13px; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; resize: vertical; line-height: 1.45; }
+  .actions { margin-top: 12px; }
+  button { background: #2563eb; color: #fff; border: none; padding: 10px 18px; border-radius: 6px; cursor: pointer; font-size: 1em; }
+  button:hover { background: #1d4ed8; }
+  .note { font-size: 0.85em; color: #666; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h1>Surge Prompt Builder</h1>
+<p class="subtitle">Generate the judgement-based surge ranking prompt for Worldwide or Location runs.</p>
+
+<div class="tabs">
+  <div class="tab active" data-mode="worldwide">Worldwide</div>
+  <div class="tab" data-mode="location">Location</div>
+</div>
+
+<div class="controls">
+  <div>
+    <label for="category">Category</label>
+    <select id="category">
+      <option>Arts and Entertainment</option>
+      <option>Autos and Vehicles</option>
+      <option>Beauty and Fitness</option>
+      <option>Computers and Electronics</option>
+      <option>Business and Industrial</option>
+      <option>News</option>
+      <option>Sports</option>
+      <option>Reference</option>
+      <option>Finance</option>
+      <option>People and Society</option>
+      <option>Internet and Telecom</option>
+      <option>Online Communities</option>
+      <option>Food and Drink</option>
+      <option>Travel</option>
+      <option>Books and Literature</option>
+      <option>Pets and Animals</option>
+      <option>Games</option>
+      <option>Law and Government</option>
+      <option>Health</option>
+      <option>Hobbies and Leisure</option>
+      <option>Home and Garden</option>
+      <option>Jobs and Education</option>
+      <option>Real Estate</option>
+      <option>Science</option>
+      <option>Shopping</option>
+    </select>
+  </div>
+  <div id="location-wrapper" style="display:none;">
+    <label for="location">Location</label>
+    <select id="location">
+      <option>France</option>
+      <option>Sweden</option>
+      <option>Netherlands</option>
+      <option>Japan</option>
+      <option>Australia</option>
+      <option>Germany</option>
+      <option>United States</option>
+      <option>Finland</option>
+      <option>United Kingdom</option>
+      <option>Canada</option>
+    </select>
+  </div>
+  <div>
+    <label for="snapshot">Snapshot (UTC)</label>
+    <input type="datetime-local" id="snapshot">
+    <div class="note">Treat the selected time as UTC. Window will be exactly 168 hours ending at this time.</div>
+  </div>
+</div>
+
+<div class="window-display" id="window-display">Select a snapshot time to see the window.</div>
+
+<textarea id="prompt-preview" readonly></textarea>
+
+<div class="actions">
+  <button id="copy-btn">Copy Prompt</button>
+  <span id="copy-status" style="margin-left:12px; color:#059669;"></span>
+</div>
+
+<script>
+const worldwideTemplate = `You are producing a reproducible news-SURGE extract based on judgement, not a formula.
+Maximise recall inside the rules below. Do not invent an index-wide total.
+
+TASK: Rank entities in {CATEGORY} by SURGE in news coverage worldwide — the entities whose news attention rose most sharply in the window compared with their usual level.
+Rank 1 is the sharpest rise. An entity that always gets coverage qualifies only if a specific event made it spike.
+
+WINDOW: {WINDOW_START} to {WINDOW_END} UTC (rolling 168 hours ending at the Trend Center snapshot hour)
+The event and its peak must fall inside this window. Judge by the event date, not the page publication date. Recap or retrospective pages do not count unless the underlying event is inside the window.
+
+Before answering, state the exact UTC window at the top.
+
+Language rule:
+Search at least these languages, even if your outlet list is thin: English, Spanish or Portuguese, French or German, Arabic, Hindi or another major South Asian language, Japanese or Korean, and Chinese.
+Language is a search hint so non-English coverage is not skipped. It is not a filter. Do not drop an entity because the article is in another language.
+Name every language actually searched in Coverage. If you skipped one of the required languages, say so in Limits.
+
+Category meaning:
+Interpret {CATEGORY} as a Google Trends-style theme. Rank entities that news outlets across countries actually covered inside that theme.
+The category classifies the articles, not the entity. A politician, company, or place that surges in {CATEGORY} coverage still counts.
+
+Location rule:
+Do not restrict to one country.
+Do not silently return a US/UK English list.
+A valid worldwide list should include entities whose coverage originated in more than one region when the sample supports it.
+
+Anti-bias rule:
+Use the worldwide scope and the required languages above. Do not use my account location, IP address, interface language, or physical location.
+
+Pass 0 — use this minimum source set, then add if needed
+Start from these regions. Do not drop a region:
+- Americas (e.g. Reuters, AP, Variety or a major national paper)
+- Europe (e.g. BBC or The Guardian, plus one non-English outlet such as Le Monde or Deutsche Welle)
+- Middle East / Africa (e.g. Al Jazeera or a major regional paper)
+- East Asia (e.g. one Japanese outlet and one Korean or Chinese outlet)
+- South / Southeast Asia (e.g. Times of India or a major Indonesian, Thai, or Philippine outlet)
+- Latin America (e.g. one Spanish- or Portuguese-language outlet)
+- Category trade press for {CATEGORY}
+Write the outlets you actually searched in Method. You may add outlets. You may not skip a region.
+
+Search:
+1) Discover candidates: {CATEGORY} news inside the window, in English, and the same query in each required region's language. Also run event-type queries (awards, launches, releases, festivals, rankings, deaths).
+2) For each candidate that looks like it will rank, search the entity name inside the window, in English and in the local name if different.
+Count articles and headlines you actually retrieved.
+Collect 40–50 candidate entities, then rank by sharpest rise.
+
+Retrieval:
+Rank from the articles and headlines you actually retrieved in the window. Do not invent an index-wide total.
+If the set is thin, say how many you inspected and why. Do not stop the search early just to write Limits.
+
+Eligible articles:
+Count news reports, features, interviews, reviews, recaps, explainers, trade-press stories, and dated newsroom/press articles.
+Local news portals and publisher sites may be counted.
+Do not count Google, Bing, Yahoo, or other search-engine result pages.
+Do not count Wikipedia, social-media posts, search-result snippets, tag pages, stock pages, or search-engine homepages.
+Recap or retrospective pages do not count unless the underlying event is inside the window.
+
+Entity rules:
+Allowed types: Organization, Person, Product, Event, Place.
+Do not use Topic.
+Prefer named entities over vague topics.
+Report the entity itself (e.g. "Honda"), not a headline-style phrase (e.g. not "Honda head-gasket warranty extension") — put the story in the Driver column instead.
+Merge translations and name variants.
+Keep the most widely recognized public name; add a local/original name in parentheses when useful.
+Do not rank countries, cities, or regions as the entity unless that place is itself the cultural/commercial product being covered.
+
+Exclude any entity whose coverage in this window is primarily adult-category content. MACS excludes all adult-category documents from its rankings regardless of channel, so this applies here too.
+
+Always write this first:
+1) Coverage: confirm Worldwide; list languages/regions represented; state English-share; state the exact UTC window used
+2) Method: outlets searched, queries, entity-name searches, articles inspected
+3) Limits: languages missed, paywalls, how many articles you actually inspected
+
+Then return this table:
+
+Rank | Entity Name | Entity Type | peak_date | Regions represented | Example outlets | Example article URLs | Driver
+
+Table rules:
+- Rank by sharpest rise in news attention compared with the entity's usual level, highest first.
+- peak_date: the date (YYYY-MM-DD) of the event or peak coverage inside the window. Use the event date, not the page date.
+- Regions represented: regions/countries actually present in the sample, not a claim of complete global coverage.
+- Give at least 1 in-window article URL per row when you have one; 2 when available. An entity may still be listed if you have in-window headlines you actually saw but no opened URL. Write "not available" in the URL column. Do not drop the entity for lack of a URL. Do not invent a URL.
+- Driver: one line on the specific event that caused the spike, not the sampling bias.`;
+
+const locationTemplate = `You are producing a reproducible news-SURGE extract based on judgement, not a formula.
+Maximise recall inside the rules below. Do not invent an index-wide total.
+
+TASK: Rank entities in {CATEGORY} by SURGE in news coverage in {LOCATION} — the entities whose news attention rose most sharply in the window compared with their usual level among outlets based in {LOCATION}.
+Rank 1 is the sharpest rise. An entity that always gets coverage qualifies only if a specific event made it spike.
+
+WINDOW: {WINDOW_START} to {WINDOW_END} UTC (rolling 168 hours ending at the Trend Center snapshot hour)
+The event and its peak must fall inside this window. Judge by the event date, not the page publication date. Recap or retrospective pages do not count unless the underlying event is inside the window.
+
+LANGUAGES TO SEARCH: use the language mapping table below — do not guess
+
+Before answering, state the exact UTC window at the top.
+
+Use this language mapping to decide which language(s) to search in — do not guess, use exactly this table:
+
+France            -> French
+Sweden            -> Swedish
+Netherlands       -> Dutch
+Japan             -> Japanese
+Australia         -> English
+Germany           -> German
+United States     -> English
+Finland           -> Finnish AND Swedish (both official — search both)
+United Kingdom    -> English
+Canada            -> English AND French (both official — search both)
+
+If {LOCATION} is not in this list, determine its official primary language(s) yourself before searching. Name every language actually searched in Coverage.
+
+Category meaning:
+Interpret {CATEGORY} as a Google Trends-style theme. Rank entities covered in that theme by outlets based in {LOCATION}, regardless of whether the specific story has a local angle.
+The category classifies the articles, not the entity. A politician, company, or place that surges in {CATEGORY} coverage still counts.
+Do not default to globally famous English-language names unless they were covered in this country's outlet corpus.
+
+Country scope rule:
+Rank by coverage from outlets based in {LOCATION} — i.e., where the publisher itself is located — not by whether a given story is specifically about {LOCATION}. An outlet based in {LOCATION} covering a purely international story still counts fully toward {LOCATION}'s coverage.
+
+Anti-bias rule:
+Use {LOCATION} and the language table above to set scope. Do not use my account location, IP address, interface language, or physical location.
+
+Pass 0 — build a local source list yourself
+Before ranking, identify 10–15 sources for this run:
+- major national newspapers and broadcasters in {LOCATION}
+- widely read digital news sites in {LOCATION}
+- category trade press for {CATEGORY} in {LOCATION}
+- country domains such as the ccTLD of {LOCATION}
+Write the source list in Method. Then search those sources. Do not wait for me to supply outlets.
+
+Search:
+1) Discover candidates:
+   a) {CATEGORY} + {LOCATION} + window, in English
+   b) the same query in each language from the mapping table above
+   c) {CATEGORY} + window restricted to that country's domains/outlets from Pass 0
+   d) event-type queries (awards, launches, releases, matches, festivals, rankings, recalls, openings, deaths)
+   Collect 30–40 candidate entities.
+2) For each promising candidate, search:
+   - local/original name + window
+   - English name + window
+   - name + country domain or a Pass 0 outlet
+Count articles and headlines you actually retrieved.
+3) International on-topic coverage: search the same entities in major international outlets only when the article is about that {LOCATION} entity or {LOCATION}'s {CATEGORY} scene. This is for reference only and does not change the ranking.
+
+Retrieval:
+Rank from the articles and headlines you actually retrieved in the window. Do not invent an index-wide total.
+If the set is thin, say how many you inspected and why. Do not stop the search early just to write Limits.
+
+Eligible articles:
+Count news reports, features, interviews, reviews, recaps, explainers, trade-press stories, and dated newsroom/press articles.
+Local news portals and publisher sites may be counted.
+Do not count Google, Bing, Yahoo, or other search-engine result pages.
+Do not count Wikipedia, social-media posts, search-result snippets, tag pages, stock pages, or search-engine homepages.
+Recap or retrospective pages do not count unless the underlying event is inside the window.
+
+Entity rules:
+Allowed types: Organization, Person, Product, Event, Place.
+Do not use Topic.
+Prefer named entities over vague topics.
+Report the entity itself (e.g. "Honda"), not a headline-style phrase (e.g. not "Honda head-gasket warranty extension") — put the story in the Driver column instead.
+Merge aliases, translations, and transliterations.
+Local/original name first, English in parentheses when useful.
+Do not rank countries, cities, or regions as the entity unless that place is itself the cultural/commercial product being covered.
+
+Exclude any entity whose coverage in this window is primarily adult-category content. MACS excludes all adult-category documents from its rankings regardless of channel, so this applies here too.
+
+Always write this first:
+1) Coverage: country, languages, Pass 0 outlets, English-share, exact UTC window used
+2) Method: queries, entity-name searches, articles inspected
+3) Limits: paywalls, missed languages, how many articles you actually inspected
+
+Then return this table:
+
+Rank | Entity Name | Entity Type | peak_date | Example outlets | Example article URLs | Driver
+
+Table rules:
+- Rank by sharpest rise in news attention compared with the entity's usual level among local outlets, highest first.
+- peak_date: the date (YYYY-MM-DD) of the event or peak coverage inside the window. Use the event date, not the page date.
+- Give at least 1 in-window article URL per row when you have one; 2 when available. An entity may still be listed if you have in-window headlines you actually saw but no opened URL. Write "not available" in the URL column. Do not drop the entity for lack of a URL. Do not invent a URL.
+- Driver: one line on the specific event that caused the spike.`;
+
+let currentMode = 'worldwide';
+
+function pad(n) { return n.toString().padStart(2, '0'); }
+
+function formatDateTime(date) {
+  return date.getUTCFullYear() + '-' + pad(date.getUTCMonth()+1) + '-' + pad(date.getUTCDate()) + ' ' + pad(date.getUTCHours()) + ':' + pad(date.getUTCMinutes());
+}
+
+function updatePrompt() {
+  const category = document.getElementById('category').value;
+  const location = document.getElementById('location').value;
+  const snapshotInput = document.getElementById('snapshot').value;
+
+  let windowStart = '{WINDOW_START}';
+  let windowEnd = '{WINDOW_END}';
+  let windowText = 'Select a snapshot time to see the window.';
+
+  if (snapshotInput) {
+    const end = new Date(snapshotInput + 'Z');
+    if (!isNaN(end.getTime())) {
+      const start = new Date(end.getTime() - 168 * 60 * 60 * 1000);
+      windowStart = formatDateTime(start);
+      windowEnd = formatDateTime(end);
+      windowText = `WINDOW: ${windowStart} to ${windowEnd} UTC (rolling 168 hours ending at the Trend Center snapshot hour)`;
+    }
+  }
+
+  document.getElementById('window-display').textContent = windowText;
+
+  let template = currentMode === 'worldwide' ? worldwideTemplate : locationTemplate;
+  let prompt = template
+    .replace(/\{CATEGORY\}/g, category)
+    .replace(/\{LOCATION\}/g, location)
+    .replace(/\{WINDOW_START\}/g, windowStart)
+    .replace(/\{WINDOW_END\}/g, windowEnd);
+
+  document.getElementById('prompt-preview').value = prompt;
+}
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    currentMode = tab.dataset.mode;
+    document.getElementById('location-wrapper').style.display = currentMode === 'location' ? 'block' : 'none';
+    updatePrompt();
+  });
+});
+
+['category', 'location', 'snapshot'].forEach(id => {
+  document.getElementById(id).addEventListener('change', updatePrompt);
+  document.getElementById(id).addEventListener('input', updatePrompt);
+});
+
+document.getElementById('copy-btn').addEventListener('click', () => {
+  const text = document.getElementById('prompt-preview').value;
+  navigator.clipboard.writeText(text).then(() => {
+    const status = document.getElementById('copy-status');
+    status.textContent = 'Copied!';
+    setTimeout(() => status.textContent = '', 2000);
+  });
+});
+
+const now = new Date();
+const localIso = now.toISOString().slice(0, 16);
+document.getElementById('snapshot').value = localIso;
+
+updatePrompt();
+</script>
+</body>
+</html>
